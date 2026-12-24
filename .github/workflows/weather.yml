@@ -1,0 +1,37 @@
+name: weather
+on:
+  schedule:
+    - cron: "11,41 * * * *"
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: weather
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 fetch.py
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: pages
+        uses: actions/deploy-pages@v5
+      # GitHub switches scheduled workflows off after 60 days without activity in the repository: one commit a month
+      - run: |
+          m=$(date -u +%Y-%m)
+          [ "$m" = "$(cat alive.txt)" ] && exit 0
+          echo "$m" > alive.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Still alive: $m"
+          git push
